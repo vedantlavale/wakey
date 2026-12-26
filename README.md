@@ -15,7 +15,7 @@ Copy `build/WAKEY.app` to `/Applications` to keep it. No administrator privilege
 
 ## Use
 
-Click the coffee cup in the menu bar and choose **Stay Awake**. Click again, or **Quit WAKEY**, to turn it off.
+Click the coffee cup in the menu bar and choose **Stay Awake** to keep the Mac awake until you turn it off. Choose **Stay Awake For** to run it for 30 minutes, 1 hour, 2 hours, or a custom number of minutes (up to 7 days). The menu shows the remaining time; at expiry WAKEY turns off and restores sleep settings. Click again, or **Quit WAKEY**, to turn it off early.
 
 ## Behavior
 

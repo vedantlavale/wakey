@@ -134,6 +134,12 @@ final class WakeController {
     private(set) var notice = ""
     let supported: Bool
 
+    var remainingSeconds: TimeInterval? {
+        guard enabled, let deadlineUptime else { return nil }
+        return max(0, deadlineUptime - ProcessInfo.processInfo.systemUptime)
+    }
+
+    private var deadlineUptime: TimeInterval?
     private var journal = WakeJournal()
     private var assertions = WakeAssertions()
     private var displayPolicy = WakeDisplayPolicy()
@@ -153,13 +159,23 @@ final class WakeController {
         guard supported else { return }
         if enabled {
             stop(reason: nil)
+            onChange?()
         } else {
-            notice = ""
-            enabled = true
-            displayPolicy.reset()
-            tick()
+            turnOn(deadlineUptime: nil)
         }
-        onChange?()
+    }
+
+    func startTimed(minutes: Int) {
+        guard supported, minutes > 0 else { return }
+        turnOn(deadlineUptime: ProcessInfo.processInfo.systemUptime + TimeInterval(minutes) * 60)
+    }
+
+    private func turnOn(deadlineUptime: TimeInterval?) {
+        notice = ""
+        self.deadlineUptime = deadlineUptime
+        enabled = true
+        displayPolicy.reset()
+        tick()
     }
 
     func tick() {
@@ -175,6 +191,11 @@ final class WakeController {
                     notice = "recovery_failed"
                 }
             }
+            return
+        }
+
+        if let deadlineUptime, ProcessInfo.processInfo.systemUptime >= deadlineUptime {
+            stop(reason: "timer_ended")
             return
         }
 
@@ -222,6 +243,7 @@ final class WakeController {
 
     func shutdown() {
         enabled = false
+        deadlineUptime = nil
         active = false
         _ = assertions.update(idle: false, display: false)
         if journal.owned { _ = restoreOwnership() }
@@ -229,6 +251,7 @@ final class WakeController {
 
     private func stop(reason: String?) {
         enabled = false
+        deadlineUptime = nil
         active = false
         _ = assertions.update(idle: false, display: false)
         displayPolicy.reset()
@@ -271,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var statusLine: NSMenuItem!
     private var toggleItem: NSMenuItem!
+    private var timerItem: NSMenuItem!
     private var timer: Timer?
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -282,6 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         "native_failed": "Couldn't disable lid sleep",
         "display_failed": "Turned off: Couldn't sleep the display",
         "recovery_failed": "Couldn't restore sleep settings. Retrying.",
+        "timer_ended": "Timer ended",
     ]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -295,10 +320,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusLine.isEnabled = false
         toggleItem = NSMenuItem(title: "Stay Awake", action: #selector(toggle), keyEquivalent: "")
         toggleItem.target = self
+        let timerMenu = NSMenu()
+        let presets: [(String, Selector)] = [
+            ("30 Minutes", #selector(start30Minutes)),
+            ("1 Hour", #selector(start1Hour)),
+            ("2 Hours", #selector(start2Hours)),
+        ]
+        for (title, action) in presets {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            timerMenu.addItem(item)
+        }
+        timerMenu.addItem(.separator())
+        let customItem = NSMenuItem(title: "Custom…", action: #selector(startCustom), keyEquivalent: "")
+        customItem.target = self
+        timerMenu.addItem(customItem)
+        timerItem = NSMenuItem(title: "Stay Awake For", action: nil, keyEquivalent: "")
+        timerItem.submenu = timerMenu
         let quit = NSMenuItem(title: "Quit WAKEY", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(statusLine)
         menu.addItem(.separator())
         menu.addItem(toggleItem)
+        menu.addItem(timerItem)
         menu.addItem(.separator())
         menu.addItem(quit)
         statusItem.menu = menu
@@ -326,8 +369,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller.toggle()
     }
 
+    @objc private func start30Minutes() {
+        controller.startTimed(minutes: 30)
+    }
+
+    @objc private func start1Hour() {
+        controller.startTimed(minutes: 60)
+    }
+
+    @objc private func start2Hours() {
+        controller.startTimed(minutes: 120)
+    }
+
+    @objc private func startCustom() {
+        guard let minutes = promptForMinutes() else { return }
+        controller.startTimed(minutes: minutes)
+    }
+
+    private func promptForMinutes() -> Int? {
+        while true {
+            let alert = NSAlert()
+            alert.messageText = "Stay Awake for How Long?"
+            alert.informativeText = "Enter a duration in minutes (1 to 10080)."
+            alert.addButton(withTitle: "Start")
+            alert.addButton(withTitle: "Cancel")
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+            field.placeholderString = "Minutes"
+            field.stringValue = "45"
+            alert.accessoryView = field
+            alert.window.initialFirstResponder = field
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+            let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let minutes = Int(value), (1...10080).contains(minutes) {
+                return minutes
+            }
+            let problem = NSAlert()
+            problem.messageText = "Invalid Duration"
+            problem.informativeText = "Enter a whole number of minutes between 1 and 10080."
+            problem.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            problem.runModal()
+        }
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         refresh()
+    }
+
+    private func remainingText(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded(.up))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 { return "\(hours)h \(minutes)m left" }
+        return "\(minutes)m \(secs)s left"
     }
 
     private func refresh() {
@@ -335,7 +431,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !controller.supported {
             text = "WAKEY isn't supported on this Mac"
         } else if controller.enabled && controller.active {
-            text = "Keeping this Mac awake"
+            if let remaining = controller.remainingSeconds {
+                text = "Keeping this Mac awake: \(remainingText(remaining))"
+            } else {
+                text = "Keeping this Mac awake"
+            }
         } else if !controller.notice.isEmpty {
             text = reasonText[controller.notice] ?? "WAKEY is off"
         } else {
@@ -344,6 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusLine.title = text
         toggleItem.state = controller.enabled ? .on : .off
         toggleItem.isEnabled = controller.supported
+        timerItem.isEnabled = controller.supported
 
         let on = controller.enabled && controller.active
         let symbol = controller.notice == "recovery_failed"
