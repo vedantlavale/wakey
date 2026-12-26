@@ -31,32 +31,38 @@
 
 Requirements: Apple Silicon Mac, macOS 13 through 27, built-in battery and lid.
 
-From source:
+### Download the DMG
 
-```sh
-git clone https://github.com/vedantlavale/wakey.git
-cd wakey
-./build.sh
-ditto build/wakey.app /Applications/wakey.app
-open /Applications/wakey.app
-```
+[Download wakey.dmg](https://github.com/vedantlavale/wakey/releases/latest/download/wakey.dmg)
 
-A locally built copy is not quarantined, so Gatekeeper does not block it.
+1. Open `wakey.dmg`.
+2. Drag `wakey` into the Applications folder.
+3. Eject the disk image and open `wakey` from Applications.
 
-### Downloaded copy
-
-wakey is ad-hoc signed, not notarized. If macOS blocks a downloaded copy:
-
-1. Move `wakey.app` to `/Applications` and try to open it once.
-2. Open System Settings > Privacy & Security and click "Open Anyway" for wakey.
-3. Authenticate and open it again.
-
-Or, for a copy you trust:
+wakey is ad-hoc signed, not notarized. If macOS blocks it, open System Settings > Privacy & Security and click "Open Anyway" for wakey. Or, for a copy you trust, remove the quarantine flag:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/wakey.app
+```
+
+Terminal install from the DMG:
+
+```sh
+curl -L -o /tmp/wakey.dmg https://github.com/vedantlavale/wakey/releases/latest/download/wakey.dmg
+hdiutil attach -nobrowse /tmp/wakey.dmg
+cp -R /Volumes/wakey/wakey.app /Applications/
+hdiutil detach /Volumes/wakey
+xattr -dr com.apple.quarantine /Applications/wakey.app
 open /Applications/wakey.app
 ```
+
+### Command line install from source
+
+```sh
+git clone https://github.com/vedantlavale/wakey.git && cd wakey && ./build.sh && ditto build/wakey.app /Applications/wakey.app && open /Applications/wakey.app
+```
+
+A locally built copy is not quarantined, so Gatekeeper does not block it. To build your own DMG instead, run `./build-dmg.sh` and open `build/wakey.dmg`.
 
 ## Use
 
