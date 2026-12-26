@@ -1,16 +1,37 @@
-# wakey
+<p align="center">
+  <img src="docs/icon.png" width="112" alt="wakey app icon">
+</p>
 
-A tiny macOS menu bar app that keeps the MacBook awake for running agents, even with the lid closed and the screen off.
+<h1 align="center">wakey</h1>
 
-Extracted from Orchestrator's Stay Awake mechanism: caffeinate alone allows lid sleep, and `pmset disablesleep` leaves the panel on. wakey combines process-owned power assertions with the IOPMrootDomain clamshell sleep control, then darkens the built-in display once when the lid closes undocked.
+<p align="center">
+  Keep your MacBook awake with the lid closed and the screen off, so agents keep running.
+</p>
 
-## Requirements
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="340" alt="wakey menu with timer choices">
+  <img src="docs/screenshots/timer.png" width="340" alt="wakey counting down an active timer">
+</p>
 
-- Apple Silicon Mac (arm64)
-- macOS 13 through 27
-- A Mac with a built-in battery and lid
+<p align="center">
+  <img src="docs/screenshots/custom.png" width="250" alt="wakey custom timer dialog">
+</p>
 
-## Install from source
+## Why wakey
+
+`caffeinate` allows sleep when you close the lid. `pmset disablesleep` leaves the panel lit. wakey takes the Stay Awake mechanism from Orchestrator: the Mac stays awake with the lid shut, while the built-in display goes dark.
+
+- One click, or a timer for 30 minutes, 1 hour, 2 hours, or any custom duration up to 7 days.
+- Lid closed with no external display: the panel goes dark and the Mac keeps running.
+- Safety stops on critical heat, battery below 10%, or unknown battery state.
+- No admin password, sudoers rule, or launchd job.
+- Crash recovery via a journal in `~/Library/Application Support/wakey/`.
+
+## Install
+
+Requirements: Apple Silicon Mac, macOS 13 through 27, built-in battery and lid.
+
+From source:
 
 ```sh
 git clone https://github.com/vedantlavale/wakey.git
@@ -20,38 +41,32 @@ ditto build/wakey.app /Applications/wakey.app
 open /Applications/wakey.app
 ```
 
-A locally built copy has no quarantine flag, so Gatekeeper does not block it. No administrator privileges or launchd job are needed.
+A locally built copy is not quarantined, so Gatekeeper does not block it.
 
-## Install a downloaded copy
+### Downloaded copy
 
-wakey is ad-hoc signed but not notarized by Apple. A downloaded copy is quarantined by macOS and may show "wakey.app is damaged" or "Apple cannot check it for malicious software".
+wakey is ad-hoc signed, not notarized. If macOS blocks a downloaded copy:
 
 1. Move `wakey.app` to `/Applications` and try to open it once.
-2. Open System Settings > Privacy & Security.
-3. Under Security, click "Open Anyway" for wakey, then authenticate and open it again.
+2. Open System Settings > Privacy & Security and click "Open Anyway" for wakey.
+3. Authenticate and open it again.
 
-Alternatively, if you trust the copy, remove the quarantine flag and open it:
+Or, for a copy you trust:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/wakey.app
 open /Applications/wakey.app
 ```
 
-To run without installing: `./build.sh && open build/wakey.app`.
-
 ## Use
 
-Click the coffee cup in the menu bar and choose "Stay Awake" to keep the Mac awake until you turn it off. Choose "Stay Awake For" to run it for 30 minutes, 1 hour, 2 hours, or a custom number of minutes (up to 7 days). The menu shows the remaining time; at expiry wakey turns off and restores sleep settings. Click again, or "Quit wakey", to turn it off early.
-
-## Behavior
-
-- Lid open: holds idle sleep and display sleep assertions and arms the clamshell control.
-- Lid closed, no external display: keeps the system awake with the clamshell control, releases the display assertion and runs `pmset displaysleepnow` once so the panel goes dark.
-- Safety stops: turns off when critically hot, on battery below 10%, or when battery state is unknown. The menu shows why.
-- Recovery: ownership of the global clamshell control is journaled under `~/Library/Application Support/wakey/` before it is changed and cleared on quit or next launch.
-- Capability gate: Apple Silicon, macOS 13 through 27, and a Mac with a built-in battery and clamshell.
+Click the coffee cup in the menu bar. Choose "Stay Awake" for indefinite, or "Stay Awake For" to pick a preset or "Custom...". The menu shows the time remaining; at expiry wakey turns off and restores sleep settings. "Quit wakey" turns it off too.
 
 ## Notes
 
-- Do not run it alongside Orchestrator's Stay Awake or another lid-awake utility; they share the same global clamshell control.
-- An ungraceful crash leaves the clamshell control armed until wakey is launched again or the Mac restarts.
+- Do not run wakey alongside Orchestrator's Stay Awake or another lid-awake utility; they share the same global clamshell control.
+- After an ungraceful crash, the clamshell control stays armed until wakey is launched again or the Mac restarts.
+
+## How it works
+
+wakey combines process-owned IOPM assertions (idle and display sleep) with the IOPMrootDomain clamshell sleep control (`kPMSetClamshellSleepState`). When the lid closes with no external display, it releases the display assertion and runs `pmset displaysleepnow` once so the panel goes dark.
