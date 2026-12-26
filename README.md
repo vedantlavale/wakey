@@ -50,7 +50,7 @@ Terminal install from the DMG:
 ```sh
 curl -L -o /tmp/wakey.dmg https://github.com/vedantlavale/wakey/releases/latest/download/wakey.dmg
 hdiutil attach -nobrowse /tmp/wakey.dmg
-cp -R /Volumes/wakey/wakey.app /Applications/
+ditto /Volumes/wakey/wakey.app /Applications/wakey.app
 hdiutil detach /Volumes/wakey
 xattr -dr com.apple.quarantine /Applications/wakey.app
 open /Applications/wakey.app
