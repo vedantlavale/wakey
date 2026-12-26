@@ -6,7 +6,7 @@ import IOKit.ps
 import IOKit.pwr_mgt
 
 let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    .appendingPathComponent("WAKEY", isDirectory: true)
+    .appendingPathComponent("wakey", isDirectory: true)
 let journalURL = supportDirectory.appendingPathComponent("journal.json")
 let lockURL = supportDirectory.appendingPathComponent("lock")
 
@@ -35,12 +35,12 @@ func writeJournal(_ journal: WakeJournal) throws {
     let data = try JSONEncoder().encode(journal)
     let temporary = supportDirectory.appendingPathComponent(UUID().uuidString)
     let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-    guard fd >= 0 else { throw NSError(domain: "WAKEY journal", code: Int(errno)) }
+    guard fd >= 0 else { throw NSError(domain: "wakey journal", code: Int(errno)) }
     defer { close(fd); try? FileManager.default.removeItem(at: temporary) }
     let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
     try handle.write(contentsOf: data)
     guard fsync(fd) == 0, rename(temporary.path, journalURL.path) == 0 else {
-        throw NSError(domain: "WAKEY journal", code: Int(errno))
+        throw NSError(domain: "wakey journal", code: Int(errno))
     }
     let parent = open(supportDirectory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
     if parent >= 0 { _ = fsync(parent); close(parent) }
@@ -116,11 +116,11 @@ struct WakeAssertions {
         if !requestedIdle && idle != 0 { IOPMAssertionRelease(idle); idle = 0 }
         if requestedIdle && idle == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "WAKEY Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "wakey Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
         }
         if requestedDisplay && display == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "WAKEY Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "wakey Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
         }
         return true
     }
@@ -337,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timerMenu.addItem(customItem)
         timerItem = NSMenuItem(title: "Stay Awake For", action: nil, keyEquivalent: "")
         timerItem.submenu = timerMenu
-        let quit = NSMenuItem(title: "Quit WAKEY", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit wakey", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(statusLine)
         menu.addItem(.separator())
         menu.addItem(toggleItem)
@@ -429,7 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func refresh() {
         let text: String
         if !controller.supported {
-            text = "WAKEY isn't supported on this Mac"
+            text = "wakey isn't supported on this Mac"
         } else if controller.enabled && controller.active {
             if let remaining = controller.remainingSeconds {
                 text = "Keeping this Mac awake: \(remainingText(remaining))"
@@ -437,9 +437,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 text = "Keeping this Mac awake"
             }
         } else if !controller.notice.isEmpty {
-            text = reasonText[controller.notice] ?? "WAKEY is off"
+            text = reasonText[controller.notice] ?? "wakey is off"
         } else {
-            text = "WAKEY is off"
+            text = "wakey is off"
         }
         statusLine.title = text
         toggleItem.state = controller.enabled ? .on : .off
@@ -450,7 +450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let symbol = controller.notice == "recovery_failed"
             ? "exclamationmark.triangle.fill"
             : (on ? "cup.and.saucer.fill" : "cup.and.saucer")
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "WAKEY")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "wakey")
         image?.isTemplate = true
         statusItem.button?.image = image
         statusItem.button?.toolTip = text
@@ -458,12 +458,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 guard (try? prepareSupportDirectory()) != nil else {
-    fputs("WAKEY: couldn't create its support directory.\n", stderr)
+    fputs("wakey: couldn't create its support directory.\n", stderr)
     exit(1)
 }
 let instanceLock = acquireInstanceLock()
 guard instanceLock >= 0 else {
-    fputs("WAKEY is already running.\n", stderr)
+    fputs("wakey is already running.\n", stderr)
     exit(1)
 }
 
