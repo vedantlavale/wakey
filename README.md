@@ -4,18 +4,44 @@ A tiny macOS menu bar app that keeps the MacBook awake for running agents, even 
 
 Extracted from Orchestrator's Stay Awake mechanism: caffeinate alone allows lid sleep, and `pmset disablesleep` leaves the panel on. WAKEY combines process-owned power assertions with the IOPMrootDomain clamshell sleep control, then darkens the built-in display once when the lid closes undocked.
 
-## Build and run
+## Requirements
+
+- Apple Silicon Mac (arm64)
+- macOS 13 through 27
+- A Mac with a built-in battery and lid
+
+## Install from source
 
 ```sh
+git clone https://github.com/vedantlavale/wakey.git
+cd wakey
 ./build.sh
-open build/WAKEY.app
+ditto build/WAKEY.app /Applications/WAKEY.app
+open /Applications/WAKEY.app
 ```
 
-Copy `build/WAKEY.app` to `/Applications` to keep it. No administrator privileges or launchd job are needed.
+A locally built copy has no quarantine flag, so Gatekeeper does not block it. No administrator privileges or launchd job are needed.
+
+## Install a downloaded copy
+
+WAKEY is ad-hoc signed but not notarized by Apple. A downloaded copy is quarantined by macOS and may show "WAKEY.app is damaged" or "Apple cannot check it for malicious software".
+
+1. Move `WAKEY.app` to `/Applications` and try to open it once.
+2. Open System Settings > Privacy & Security.
+3. Under Security, click "Open Anyway" for WAKEY, then authenticate and open it again.
+
+Alternatively, if you trust the copy, remove the quarantine flag and open it:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/WAKEY.app
+open /Applications/WAKEY.app
+```
+
+To run without installing: `./build.sh && open build/WAKEY.app`.
 
 ## Use
 
-Click the coffee cup in the menu bar and choose **Stay Awake** to keep the Mac awake until you turn it off. Choose **Stay Awake For** to run it for 30 minutes, 1 hour, 2 hours, or a custom number of minutes (up to 7 days). The menu shows the remaining time; at expiry WAKEY turns off and restores sleep settings. Click again, or **Quit WAKEY**, to turn it off early.
+Click the coffee cup in the menu bar and choose "Stay Awake" to keep the Mac awake until you turn it off. Choose "Stay Awake For" to run it for 30 minutes, 1 hour, 2 hours, or a custom number of minutes (up to 7 days). The menu shows the remaining time; at expiry WAKEY turns off and restores sleep settings. Click again, or "Quit WAKEY", to turn it off early.
 
 ## Behavior
 
