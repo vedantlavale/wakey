@@ -346,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quit)
         statusItem.menu = menu
         refresh()
+        controller.toggle()
 
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.controller.tick() }
         RunLoop.main.add(timer, forMode: .common)
